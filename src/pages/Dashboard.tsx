@@ -90,7 +90,7 @@ export function Dashboard({
     : (mode === 'demo' ? demoClassification : liveAssessment?.verdict) === 'SPOILED' ? ShieldAlert : ScanLine;
   const displayedVeg = mode === 'demo' ? 'beetroot' : selectedVeg;
   const liveResultUnavailable = calibrationLoading ? 'Loading Reference Profiles'
-    : calibrationError ? 'REFERENCE LOAD ERROR'
+    : calibrationError ? 'REFERENCE UNAVAILABLE'
       : liveStatus === 'waiting' ? 'Waiting for Sensor Data'
       : liveStatus === 'stale' ? 'STALE SENSOR DATA'
         : liveStatus === 'offline' ? 'OFFLINE'
@@ -269,7 +269,7 @@ export function Dashboard({
               <p className="mt-1 max-w-[260px] text-sm text-gray-500">
                 {mode === 'demo' ? 'Select an illustrative demonstration condition.' : liveAssessment?.reason ?? (calibrationLoading
                   ? 'Loading Firebase reference profiles.'
-                  : calibrationError ? calibrationError
+                  : calibrationError ? 'Classification is paused until saved Firebase calibration references are available. See Settings for access details.'
                     : liveStatus === 'stale' ? 'The latest Firebase sensor timestamp is stale.'
                     : liveStatus === 'offline' ? 'The sensor device is offline.'
                       : liveStatus === 'error' ? sensorError ?? 'Firebase sensor data is unavailable.'
@@ -296,11 +296,6 @@ export function Dashboard({
               : 'SAVED REFERENCE PROFILES'}
           </span>
         </div>
-        {calibrationError && (
-          <p role="alert" className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 ring-1 ring-red-200">
-            Saved reference profiles could not be loaded. Classification is paused; example references are not being used. {calibrationError}
-          </p>
-        )}
         {calibrationLoading && <p className="mt-3 animate-pulse text-xs font-semibold text-gray-400">Loading saved reference profiles…</p>}
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[700px] text-left text-xs">

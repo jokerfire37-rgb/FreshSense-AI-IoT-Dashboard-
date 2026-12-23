@@ -61,7 +61,7 @@ export function LiveDetection({
     : verdict === 'SPOILED' ? ShieldAlert
       : verdict ? TriangleAlert : Play;
   const resultUnavailable = calibrationLoading ? 'Loading Reference Profiles'
-    : calibrationError ? 'REFERENCE LOAD ERROR'
+    : calibrationError ? 'REFERENCE UNAVAILABLE'
       : status === 'waiting' ? 'Waiting for Sensor Data'
       : status === 'stale' ? 'STALE SENSOR DATA'
         : status === 'offline' ? 'OFFLINE'
@@ -72,7 +72,7 @@ export function LiveDetection({
   const resultUnavailableReason = mode === 'demo' ? 'Select an illustrative demonstration condition.'
     : assessment?.reason ?? (calibrationLoading
       ? 'Loading reference profiles from Firebase.'
-      : calibrationError ? calibrationError
+      : calibrationError ? 'Classification is paused until saved Firebase calibration references are available. See Settings for access details.'
         : status === 'stale' ? 'The Firebase sensor timestamp is stale; classification is paused.'
         : status === 'offline' ? 'The sensor device is offline; classification is paused.'
           : status === 'error' ? calibrationError ?? 'Firebase sensor data is unavailable.'
@@ -134,11 +134,6 @@ export function LiveDetection({
             ? 'DEMONSTRATION DATA · Illustrative classroom presets, not experimentally measured.'
             : 'LIVE HARDWARE DATA · Website classification from Firebase sensor readings and saved references.'}
         </p>
-        {mode === 'live' && calibrationError && (
-          <p role="alert" className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 ring-1 ring-red-200">
-            Saved reference profiles could not be loaded. Classification is paused; example references are not being used. {calibrationError}
-          </p>
-        )}
         {mode === 'live' && !calibrationLoading && !calibrationError && usesInitialExamples && (
           <p className="mt-3 rounded-xl bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 ring-1 ring-blue-200">
             Initial example references are active; they are not experimentally measured.

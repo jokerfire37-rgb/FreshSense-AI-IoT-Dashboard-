@@ -432,8 +432,8 @@ export function SensorCalibrationPanel({
           </div>
           <div className="mt-4 rounded-2xl bg-gray-50 p-4">
             {!assessment && firebaseError ? (
-              <p role="alert" className="text-xs font-semibold text-red-700">
-                Calibration-based assessment is paused because Firebase references could not be loaded. {firebaseError}
+              <p className="text-xs font-semibold text-gray-500">
+                Calibration-based assessment is paused until Firebase references are readable. See the error above for details.
               </p>
             ) : assessment && (
               <>
