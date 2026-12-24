@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { BarChart3, History, Leaf, LayoutDashboard, LogOut, Menu, ScanLine, Settings, X } from 'lucide-react';
+import { BarChart3, History, Leaf, LayoutDashboard, Menu, ScanLine, Settings, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import type { DataMode, PageId, SensorConnectionStatus } from '../types';
 import { ConnectionDot } from './ui';
@@ -29,10 +29,9 @@ export function Logo() {
 }
 
 export function Layout({
-  page, setPage, connected, status, mode, children, userEmail, onSignOut, authError,
+  page, setPage, connected, status, mode, children,
 }: {
   page: PageId; setPage: (p: PageId) => void; connected: boolean; status: SensorConnectionStatus; mode: DataMode; children: ReactNode;
-  userEmail: string; onSignOut: () => void; authError: string | null;
 }) {
   const [open, setOpen] = useState(false);
   const active = page === 'detail' ? 'history' : page;
@@ -115,15 +114,10 @@ export function Layout({
             <button onClick={() => setPage('dashboard')} className="hidden items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-bold text-[#123C2D] shadow-sm ring-1 ring-black/5 hover:bg-emerald-50 sm:flex">
               <LayoutDashboard className="h-3.5 w-3.5" /> Home
             </button>
-            <button onClick={onSignOut} aria-label={`Sign out ${userEmail}`} title={`Sign out ${userEmail}`}
-              className="flex items-center gap-1.5 rounded-full bg-white px-3 py-2 text-xs font-bold text-[#123C2D] shadow-sm ring-1 ring-black/5 hover:bg-emerald-50">
-              <LogOut className="h-3.5 w-3.5" /><span className="hidden sm:inline">Sign out</span>
-            </button>
             {open && <button onClick={() => setOpen(false)} className="rounded-full bg-white p-2 shadow-sm lg:hidden"><X className="h-4 w-4" /></button>}
           </div>
         </header>
         <main className="mx-auto max-w-[1280px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-          {authError && <p role="alert" className="mb-4 rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 ring-1 ring-red-200">{authError}</p>}
           <AnimatePresence mode="wait">
             <motion.div key={page} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.3 }}>
               {children}

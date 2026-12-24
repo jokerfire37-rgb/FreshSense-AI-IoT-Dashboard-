@@ -136,15 +136,15 @@ export function sensorConnectionStatus(
   return 'online';
 }
 
-export function explainFirebaseError(error: unknown, path: string, operation: 'read' | 'write' = 'read'): Error {
+export function explainFirebaseError(error: unknown, path: string): Error {
   const candidate = error as { code?: string; message?: string };
   const code = candidate?.code?.toLowerCase() ?? '';
   const message = candidate?.message ?? String(error);
   if (code.includes('permission-denied') || code.includes('permission_denied') || /permission_denied/i.test(message)) {
-    return new Error(`Firebase ${operation} access denied for /${path}. Sign in with an authorized Firebase Authentication account and grant that identity ${operation} access in Realtime Database rules.`);
+    return new Error(`Firebase read access denied for /${path}. Allow public read access to this path in the Realtime Database rules.`);
   }
   if (code.includes('operation-not-allowed')) {
-    return new Error(`Firebase operation is not allowed at /${path}. Verify the Firebase Authentication provider and Realtime Database rules.`);
+    return new Error(`Firebase operation is not allowed at /${path}. Verify the Realtime Database rules.`);
   }
   if (code.includes('network-request-failed') || /network|offline|unavailable/i.test(message)) {
     return new Error(`Unable to reach Firebase Realtime Database at /${path}. Check the network connection and database URL.`);
