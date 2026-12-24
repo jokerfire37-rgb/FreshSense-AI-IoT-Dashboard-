@@ -1,8 +1,9 @@
 import { CheckCircle2, Database, SlidersHorizontal } from 'lucide-react';
-import { useState, type Dispatch, type SetStateAction } from 'react';
+import { useState } from 'react';
 import { Card } from '../components/ui';
 import { SensorCalibrationPanel } from '../components/SensorCalibrationPanel';
 import { isFirebaseConfigured } from '../lib/firebase';
+import type { ResetCalibrationNode, SaveCalibrationNode } from '../hooks/useCalibrationSettings';
 import type { CalibrationSettings } from '../lib/calibration';
 import type { AppSettings, SensorConnectionStatus, SensorReading, SensorSample } from '../types';
 
@@ -23,11 +24,12 @@ function Slider({ label, value, min, max, step, onChange, unit }: {
 
 export function Settings({
   settings, setSettings, connected, status, error, reading, history,
-  calibrationSettings, setCalibrationSettings, calibrationLoading, calibrationError,
+  calibrationSettings, localCalibrationNodes, saveCalibrationNode, resetCalibrationNode, calibrationLoading, calibrationError,
 }: {
   settings: AppSettings; setSettings: (s: AppSettings) => void; connected: boolean; status: SensorConnectionStatus; error: string | null;
   reading: SensorReading; history: SensorSample[];
-  calibrationSettings: CalibrationSettings; setCalibrationSettings: Dispatch<SetStateAction<CalibrationSettings>>;
+  calibrationSettings: CalibrationSettings; localCalibrationNodes: (keyof CalibrationSettings)[];
+  saveCalibrationNode: SaveCalibrationNode; resetCalibrationNode: ResetCalibrationNode;
   calibrationLoading: boolean; calibrationError: string | null;
 }) {
   const [saved, setSaved] = useState(false);
@@ -42,7 +44,8 @@ export function Settings({
       </div>
 
       <SensorCalibrationPanel reading={reading} history={history} connected={connected} status={status}
-        calibrationSettings={calibrationSettings} setCalibrationSettings={setCalibrationSettings}
+        calibrationSettings={calibrationSettings} localNodes={localCalibrationNodes}
+        saveNode={saveCalibrationNode} resetNode={resetCalibrationNode}
         loading={calibrationLoading} firebaseError={calibrationError} />
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -79,7 +82,7 @@ export function Settings({
               <p className="mt-1 text-xs text-gray-500">
                 {isFirebaseConfigured
                   ? 'Listening in real time to /vegetable_monitor and /vegetable_monitor_history.'
-                  : 'Set VITE_FIREBASE_* variables (see .env.example) to connect the ESP32. Sensor readings are not simulated.'}
+                  : 'Set VITE_FIREBASE_DATABASE_URL (see .env.example) to connect the ESP32. Sensor readings are not simulated.'}
               </p>
               {error && <p className="mt-2 text-xs font-semibold text-red-600">{error}</p>}
             </div>

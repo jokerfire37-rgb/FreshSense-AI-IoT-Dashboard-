@@ -87,25 +87,16 @@ test('explains Firebase permission denial with the affected database path', () =
   );
   assert.match(error.message, /access denied/i);
   assert.match(error.message, /\/vegetable_monitor/);
-  assert.match(error.message, /Authentication/);
+  assert.match(error.message, /public read access/);
+  assert.doesNotMatch(error.message, /sign in/i);
 });
 
-test('explains denied Firebase calibration writes separately from read failures', () => {
-  const error = explainFirebaseError(
-    { code: 'PERMISSION_DENIED', message: 'permission_denied at /vegetable_calibration' },
-    'vegetable_calibration',
-    'write',
-  );
-  assert.match(error.message, /write access denied/i);
-  assert.match(error.message, /\/vegetable_calibration/);
-});
-
-test('does not report obsolete anonymous sign-in guidance for a denied database operation', () => {
+test('does not report obsolete sign-in guidance for a denied database operation', () => {
   const error = explainFirebaseError(
     { code: 'operation-not-allowed', message: 'operation not allowed' },
     'vegetable_calibration',
   );
   assert.match(error.message, /\/vegetable_calibration/);
-  assert.match(error.message, /Authentication provider and Realtime Database rules/);
-  assert.doesNotMatch(error.message, /anonymous/i);
+  assert.match(error.message, /Realtime Database rules/);
+  assert.doesNotMatch(error.message, /anonymous|sign.?in|authentication/i);
 });

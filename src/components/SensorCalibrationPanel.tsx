@@ -1,11 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, ChevronDown, RotateCcw, Save } from 'lucide-react';
 import { Card } from './ui';
 import {
   assessCalibration,
   averageReadings,
   CALIBRATION_FIELDS,
-  createDefaultCalibrationSettings,
   isCompleteCalibration,
   validateCalibrationValues,
   validateDetectionConfiguration,
@@ -15,7 +14,7 @@ import {
   type CalibrationSettings,
   type DetectionConfiguration,
 } from '../lib/calibration';
-import { saveCalibrationNode } from '../lib/firebase';
+import type { ResetCalibrationNode, SaveCalibrationNode } from '../hooks/useCalibrationSettings';
 import type { SensorConnectionStatus, SensorReading, SensorSample } from '../types';
 
 const PROFILE_SECTIONS: { id: CalibrationProfileId; title: string; description: string }[] = [
@@ -143,17 +142,16 @@ function ConfigurationInput({ label, value, min, max, step, onChange, help, disa
 }
 
 export function SensorCalibrationPanel({
-  reading, history, connected, status, calibrationSettings: saved, setCalibrationSettings, loading, firebaseError,
+  reading, history, connected, status, calibrationSettings: saved, localNodes, saveNode, resetNode, loading, firebaseError,
 }: {
   reading: SensorReading; history: SensorSample[]; connected: boolean; status: SensorConnectionStatus;
   calibrationSettings: CalibrationSettings;
-  setCalibrationSettings: Dispatch<SetStateAction<CalibrationSettings>>;
+  localNodes: (keyof CalibrationSettings)[]; saveNode: SaveCalibrationNode; resetNode: ResetCalibrationNode;
   loading: boolean; firebaseError: string | null;
 }) {
   const [draft, setDraft] = useState<CalibrationSettings>(saved);
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
   const [editing, setEditing] = useState<Partial<Record<CalibrationProfileId, boolean>>>({});
-  const [savingNode, setSavingNode] = useState<keyof CalibrationSettings | null>(null);
   const [captureTarget, setCaptureTarget] = useState<CalibrationProfileId | null>(null);
   const [captureCount, setCaptureCount] = useState(0);
   const [configurationEditing, setConfigurationEditing] = useState(false);
@@ -219,65 +217,63 @@ export function SensorCalibrationPanel({
     }, saved.detection.captureSeconds * 1000);
   };
 
-  const saveProfile = async (id: CalibrationProfileId, profile: CalibrationReference, source: 'manual' | 'capture') => {
+  const saveProfile = (id: CalibrationProfileId, profile: CalibrationReference, source: 'manual' | 'capture') => {
     const validation = validateCalibrationValues(profile);
     if (validation) {
       setFeedback({ kind: 'error', message: validation });
       return;
     }
     const nextProfile = { ...profile, calibratedAt: Date.now(), source };
-    setSavingNode(id);
     setFeedback(null);
     try {
-      await saveCalibrationNode(id, nextProfile);
-      setCalibrationSettings((current) => ({ ...current, [id]: nextProfile }));
+      saveNode(id, nextProfile);
       setDraft((current) => ({ ...current, [id]: nextProfile }));
       setEditing((current) => ({ ...current, [id]: false }));
-      setFeedback({ kind: 'success', message: `${PROFILE_SECTIONS.find((section) => section.id === id)?.title} saved to Firebase.` });
+      setFeedback({ kind: 'success', message: `${PROFILE_SECTIONS.find((section) => section.id === id)?.title} saved in this browser.` });
     } catch (error: unknown) {
       setFeedback({ kind: 'error', message: error instanceof Error ? error.message : 'Unable to save calibration reference.' });
-    } finally {
-      setSavingNode(null);
     }
   };
 
-  const saveDetection = async () => {
+  const saveDetection = () => {
     const validation = validateDetectionConfiguration(draft.detection);
     if (validation) {
       setFeedback({ kind: 'error', message: validation });
       return;
     }
     const nextDetection: DetectionConfiguration = { ...draft.detection, savedAt: Date.now() };
-    setSavingNode('detection');
     setFeedback(null);
     try {
-      await saveCalibrationNode('detection', nextDetection);
-      setCalibrationSettings((current) => ({ ...current, detection: nextDetection }));
+      saveNode('detection', nextDetection);
       setDraft((current) => ({ ...current, detection: nextDetection }));
       setConfigurationEditing(false);
-      setFeedback({ kind: 'success', message: 'Detection configuration saved to Firebase.' });
+      setFeedback({ kind: 'success', message: 'Detection configuration saved in this browser.' });
     } catch (error: unknown) {
       setFeedback({ kind: 'error', message: error instanceof Error ? error.message : 'Unable to save detection configuration.' });
-    } finally {
-      setSavingNode(null);
     }
   };
 
-  const resetProfile = async (id: CalibrationProfileId) => {
-    const defaultsForProfile = createDefaultCalibrationSettings()[id];
-    setDraft((current) => ({ ...current, [id]: defaultsForProfile }));
-    setEditing((current) => ({ ...current, [id]: false }));
-    setSavingNode(id);
+  const resetProfile = (id: CalibrationProfileId) => {
     setFeedback(null);
     try {
-      await saveCalibrationNode(id, defaultsForProfile);
-      setCalibrationSettings((current) => ({ ...current, [id]: defaultsForProfile }));
-      setFeedback({ kind: 'success', message: `${PROFILE_SECTIONS.find((section) => section.id === id)?.title} reset and saved.` });
+      const shared = resetNode(id);
+      setDraft((current) => ({ ...current, [id]: shared }));
+      setEditing((current) => ({ ...current, [id]: false }));
+      setFeedback({ kind: 'success', message: `${PROFILE_SECTIONS.find((section) => section.id === id)?.title} reset to the shared values.` });
     } catch (error: unknown) {
       setFeedback({ kind: 'error', message: error instanceof Error ? error.message : 'Unable to reset calibration reference.' });
-      setDraft((current) => ({ ...current, [id]: saved[id] }));
-    } finally {
-      setSavingNode(null);
+    }
+  };
+
+  const resetDetection = () => {
+    setFeedback(null);
+    try {
+      const shared = resetNode('detection');
+      setDraft((current) => ({ ...current, detection: shared }));
+      setConfigurationEditing(false);
+      setFeedback({ kind: 'success', message: 'Detection configuration reset to the shared values.' });
+    } catch (error: unknown) {
+      setFeedback({ kind: 'error', message: error instanceof Error ? error.message : 'Unable to reset detection configuration.' });
     }
   };
 
@@ -294,7 +290,7 @@ export function SensorCalibrationPanel({
   );
   const calibratedCount = PROFILE_SECTIONS.filter(({ id }) => profileReady(saved[id])).length;
   const detectionError = validateDetectionConfiguration(draft.detection);
-  const configurationDisabled = !configurationEditing || savingNode === 'detection' || loading;
+  const configurationDisabled = !configurationEditing || loading;
 
   const updateProfileField = (id: CalibrationProfileId, field: CalibrationField, value: number | null) => {
     setDraft((current) => ({ ...current, [id]: { ...current[id], [field]: value, source: 'manual' } }));
@@ -312,7 +308,7 @@ export function SensorCalibrationPanel({
         </div>
         <div>
           <h2 className="text-base font-extrabold text-[#123C2D]">SENSOR CALIBRATION &amp; REFERENCE SETTINGS</h2>
-          <p className="mt-1 text-xs text-gray-500">References are stored separately in Firebase under /vegetable_calibration. Initial example references are not measured results; replace them with experimental averages.</p>
+          <p className="mt-1 text-xs text-gray-500">Shared references are read from Firebase under /vegetable_calibration. Changes you save here apply to this browser only; resetting returns to the shared values. Initial example references are not measured results; replace them with experimental averages.</p>
         </div>
       </div>
 
@@ -341,15 +337,15 @@ export function SensorCalibrationPanel({
               setEditing((current) => ({ ...current, [id]: nextEditing }));
             }}
             onFieldChange={updateProfileField}
-            onSave={(id) => void saveProfile(id, draft[id], draft[id].source === 'capture' ? 'capture' : 'manual')}
-            onReset={(id) => void resetProfile(id)}
+            onSave={(id) => saveProfile(id, draft[id], draft[id].source === 'capture' ? 'capture' : 'manual')}
+            onReset={(id) => resetProfile(id)}
             onCapture={captureStart}
             captureSeconds={saved.detection.captureSeconds}
             captureTarget={captureTarget}
             captureCount={captureCount}
             minimumValidReadings={saved.detection.minimumValidReadings}
             connected={connected}
-            saving={savingNode === section.id || loading}
+            saving={loading}
           />
         ))}
       </div>
@@ -385,7 +381,7 @@ export function SensorCalibrationPanel({
                 <option value={45}>45 seconds</option>
                 <option value={60}>60 seconds</option>
               </select>
-              <span className="mt-1 block text-[10px] text-gray-400">Saved to Firebase with detection settings.</span>
+              <span className="mt-1 block text-[10px] text-gray-400">Saved in this browser with detection settings.</span>
             </label>
           </div>
           {detectionError && <p className="mt-3 text-xs font-semibold text-red-600">{detectionError}</p>}
@@ -395,14 +391,20 @@ export function SensorCalibrationPanel({
                 setDraft((current) => ({ ...current, detection: saved.detection }));
               }
               setConfigurationEditing((current) => !current);
-            }} disabled={savingNode === 'detection' || loading}
+            }} disabled={loading}
               className="rounded-full bg-white px-3.5 py-2 text-[11px] font-bold text-[#123C2D] ring-1 ring-black/10 hover:bg-emerald-50">
               {configurationEditing ? 'Cancel Editing' : 'Edit Configuration'}
             </button>
-            <button type="button" onClick={() => void saveDetection()} disabled={!configurationEditing || detectionError !== null || savingNode === 'detection'}
+            <button type="button" onClick={() => saveDetection()} disabled={!configurationEditing || detectionError !== null}
               className="flex items-center gap-1.5 rounded-full bg-[#123C2D] px-3.5 py-2 text-[11px] font-bold text-white hover:bg-[#1B6B4A] disabled:cursor-not-allowed disabled:opacity-40">
               <Save className="h-3.5 w-3.5" /> Save Configuration
             </button>
+            {localNodes.includes('detection') && (
+              <button type="button" onClick={resetDetection}
+                className="flex items-center gap-1.5 rounded-full bg-gray-50 px-3.5 py-2 text-[11px] font-bold text-gray-600 ring-1 ring-gray-100 hover:bg-gray-100">
+                <RotateCcw className="h-3.5 w-3.5" /> Reset Configuration
+              </button>
+            )}
             <span className="text-[10px] text-gray-400">Last saved: {formattedDate(saved.detection.savedAt)}</span>
           </div>
         </div>
